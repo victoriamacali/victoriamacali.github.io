@@ -290,6 +290,20 @@ body{background:var(--cream);color:var(--ink)}
 .r32{aspect-ratio:3/2}
 @media (max-width:760px){.c2-11{grid-column:1 / -1}}
 
+/* videos */
+.videos{margin:clamp(60px,9vw,120px) 0 clamp(20px,3vw,40px);text-align:center}
+.videos h2{font-family:var(--script);font-weight:400;font-size:clamp(48px,7vw,84px);line-height:1.1;color:var(--cherry);margin-bottom:clamp(22px,3vw,40px)}
+.v-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(14px,2.6vw,34px)}
+.clip-card{width:min(100%,360px);margin:0}
+.clip-box{position:relative;aspect-ratio:9/16;border-radius:3px;overflow:hidden;background:var(--ink)}
+.clip-box video{display:block;width:100%;height:100%;object-fit:cover}
+.clip-play{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;cursor:pointer}
+.clip-box.paused .clip-play::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+  background:rgba(251,248,242,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23A4133C' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/30px no-repeat}
+.clip-play:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+.clip-sound{position:absolute;right:12px;top:12px;min-height:40px;padding:0 16px;border:0;border-radius:40px;background:rgba(251,248,242,.92);color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.clip-card figcaption{margin-top:12px;font-size:16px;font-weight:500}
+
 /* no cover photo: plain gradient, no placeholder label */
 .hero-bg .ph:not(.has-img)::after{content:none}
 
@@ -312,7 +326,7 @@ body{background:var(--cream);color:var(--ink)}
   <a class="logo" href="#">Victoria Taylor<span class="exe">.exe</span></a>
   <nav class="right">
     <a class="link-u" href="#contact">Contact</a>
-    <a class="link-u" href="#" data-open-viewer>Gallery (10)</a>
+    <a class="link-u" href="#" data-open-viewer>Gallery (9)</a>
   </nav>
 </header>
 
@@ -382,9 +396,11 @@ body{background:var(--cream);color:var(--ink)}
     </div>
     <div class="row"><div class="c4-9"><button class="tile r45" data-i="6"></button></div></div>
     <div class="row"><div class="c4-9"><button class="tile r34" data-i="7"></button></div></div>
-    <div class="row">
-      <div class="c2-6"><button class="tile r34" data-i="8"></button></div>
-      <div class="c7-11"><button class="tile r34" data-i="9"></button></div>
+    <div class="row"><div class="c2-11"><button class="tile r32" data-i="8"></button></div></div>
+
+    <div class="videos" id="videos">
+      <h2 class="script anim-up">Videos</h2>
+      <div class="v-grid" id="videoGrid"></div>
     </div>
   </div>
 </section>
@@ -405,7 +421,7 @@ body{background:var(--cream);color:var(--ink)}
 </footer>
 
 <!-- Side tab -->
-<button class="side-tab" id="sideTab" data-open-viewer>Portfolio (10)</button>
+<button class="side-tab" id="sideTab" data-open-viewer>Portfolio (9)</button>
 
 <!-- Bottom bar -->
 <div class="bar">
@@ -466,7 +482,7 @@ body{background:var(--cream);color:var(--ink)}
    ========================================================= */
 const COVER    = "";  // no cover photo: the brand gradient shows instead
 const HEADSHOT = ["photos/IMG_4892_final.jpg", "50% 62%", "200%"]; // photo in the bottom name card
-const PHOTOS = [      // the 10 portfolio photos, in page order
+const PHOTOS = [      // the 9 portfolio photos, in page order
   ["photos/runway-black-lace.jpg", "50% 27%"],        // 1  wide landscape
   ["photos/IMG_4890_final.jpg", "33% 100%", "135%"],  // 2  pair, left
   ["photos/IMG_4892_final.jpg", "49% 100%", "150%"],  // 3  pair, right
@@ -475,8 +491,14 @@ const PHOTOS = [      // the 10 portfolio photos, in page order
   ["photos/gym-bench.jpg", "50% 60%"],                // 6  pair, right
   ["photos/studio-over-shoulder.jpg", "50% 55%"],     // 7  big
   ["photos/IMG_4892_final.jpg", "50% 62%", "200%"],   // 8  big: close-up (repeat of 3)
-  ["photos/runway-yellow-1.jpg", "50% 45%"],          // 9  pair, left
-  ["photos/garage.jpg", "30% 50%"]                    // 10 pair, right
+  ["photos/runway-yellow-1.jpg", "50% 50%"]           // 9  wide landscape
+];
+
+/* Videos play silently on their own when scrolled to.
+   sound:true adds a "Sound on" button; sound:false means no sound at all. */
+const VIDEOS = [
+  {src:"videos/auntea-jenny.mp4", poster:"videos/auntea-jenny.jpg", title:"Auntea Jenny holiday collab", sound:true},
+  // {src:"videos/model-walk.mp4", poster:"videos/model-walk.jpg", title:"Model walk", sound:false},
 ];
 
 /* ---------- fill placeholders ---------- */
@@ -516,6 +538,35 @@ PHOTOS.forEach((src,i)=>{
   const th = document.createElement('div'); th.className='ph'; th.dataset.label=String(i+1); setPh(th, src);
   b.appendChild(th); thumbs.appendChild(b);
   b.addEventListener('click', ()=>scrollViewerTo(i));
+});
+
+/* ---------- videos ---------- */
+const videoGrid = document.getElementById('videoGrid');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vio = new IntersectionObserver(es=>es.forEach(e=>{
+  const v = e.target;
+  if(!e.isIntersecting) v.pause();
+  else if(!calm && !v.dataset.stopped) v.play().catch(()=>{});
+}), {threshold:.35});
+VIDEOS.forEach(d=>{
+  const fig = document.createElement('figure'); fig.className = 'clip-card anim-up';
+  const box = document.createElement('div'); box.className = 'clip-box';
+  const v = document.createElement('video');
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline','');
+  v.preload = 'none'; v.poster = d.poster; v.src = d.src;
+  const play = document.createElement('button'); play.className = 'clip-play'; 
+  const sync = ()=>{ box.classList.toggle('paused', v.paused); play.setAttribute('aria-label', (v.paused?'Play ':'Pause ') + d.title); };
+  v.addEventListener('play', sync); v.addEventListener('pause', sync);
+  play.addEventListener('click', ()=>{ if(v.paused){ delete v.dataset.stopped; v.play(); } else { v.dataset.stopped = 1; v.pause(); } });
+  box.append(v, play); sync();
+  if(d.sound){
+    const b = document.createElement('button'); b.className = 'clip-sound'; b.textContent = 'Sound on';
+    b.addEventListener('click', ()=>{ v.muted = !v.muted; if(!v.muted && v.paused){ delete v.dataset.stopped; v.play(); } });
+    v.addEventListener('volumechange', ()=>{ b.textContent = v.muted ? 'Sound on' : 'Sound off'; });
+    box.append(b);
+  }
+  const cap = document.createElement('figcaption'); cap.textContent = d.title;
+  fig.append(box, cap); videoGrid.append(fig); vio.observe(v);
 });
 
 /* ---------- position of the sticky name ---------- */
